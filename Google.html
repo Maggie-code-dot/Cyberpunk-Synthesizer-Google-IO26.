@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google I/O 2026 - Cyber Glitch Countdown</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=VT323&display=swap');
+
+        body { margin: 0; background: #000; color: #0f0; font-family: 'VT323', monospace; overflow: hidden; display: flex; align-items: center; justify-content: center; height: 100vh; user-select: none; }
+        
+        canvas { position: absolute; top: 0; left: 0; z-index: 1; }
+
+        .ui-panel { z-index: 2; text-align: center; background: rgba(0, 10, 0, 0.85); padding: 30px; border: 2px solid #0f0; border-radius: 5px; box-shadow: 0 0 20px #0f0; backdrop-filter: blur(5px); width: 350px; transition: all 0.1s; }
+        
+        /* Estilos específicos para el estado Glitch (Nivel 10) */
+        body.glitch-active { animation: shake 0.2s infinite; background: #100; }
+        body.glitch-active .ui-panel { border-color: #f0f; box-shadow: 0 0 30px #f0f; background: rgba(20, 0, 20, 0.85); }
+        body.glitch-active #big-number { color: #f0f; text-shadow: 0 0 20px #f0f, 0 0 40px #ff0055; animation: textGlitch 0.1s infinite; }
+        body.glitch-active p { color: #f0f; }
+        body.glitch-active input[type=range] { accent-color: #f0f; }
+
+        #big-number { font-family: 'Orbitron', sans-serif; font-size: 11rem; font-weight: 900; margin: 0; color: #0f0; text-shadow: 0 0 20px #0f0; transition: color 0.2s; line-height: 1; }
+        
+        input[type=range] { width: 100%; cursor: pointer; accent-color: #0f0; margin-top: 20px; outline: none; }
+        
+        p { letter-spacing: 2px; font-size: 1.1rem; color: #0f0; text-transform: uppercase; margin: 5px 0; }
+        .status { font-size: 0.9rem; opacity: 0.7; }
+
+        /* Animaciones CSS para el Glitch */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            50% { transform: translate(-1px, -1px) rotate(0.5deg); }
+            100% { transform: translate(1px, -1px) rotate(-0.5deg); }
+        }
+
+        @keyframes textGlitch {
+            0% { text-shadow: 2px 0 #f0f, -2px 0 #0ff; opacity: 1; }
+            50% { text-shadow: -2px 0 #f0f, 2px 0 #0ff; opacity: 0.8; }
+            100% { text-shadow: 2px 0 #f0f, -2px 0 #0ff; opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="cyberCanvas"></canvas>
+
+    <div class="ui-panel">
+        <p>I/O '26 NEURAL SYNC</p>
+        <div id="big-number">5</div>
+        <input type="range" id="vibeSlider" min="1" max="10" value="5">
+        <p class="status" id="statusText">System Stable</p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('cyberCanvas');
+        const ctx = canvas.getContext('2d');
+        const slider = document.getElementById('vibeSlider');
+        const display = document.getElementById('big-number');
+        const statusText = document.getElementById('statusText');
+        const body = document.body;
+        
+        let audioCtx, glitchInterval;
+        let width, height, particles = [];
+        let isGlitching = false;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        function playCyberTone(num) {
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator(); // Segundo oscilador para desafinación en glitch
+            const gain = audioCtx.createGain();
+
+            // Escala menor oscura (Cyberpunk vibes)
+            const frequencies = [0, 55, 61.74, 65.41, 73.42, 82.41, 87.31, 98.00, 110.00, 123.47, 130.81];
+            const baseFreq = frequencies[num];
+            
+            if (num === 10) {
+                // AUDIO GLITCH: Onda cuadrada agresiva y desafinada
+                osc.type = 'square';
+                osc2.type = 'sawtooth';
+                osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+                osc2.frequency.setValueAtTime(baseFreq * 1.03, audioCtx.currentTime); // Desafinado 3%
+                
+                // Vibrato rápido e inestable
+                osc.frequency.setValueCurveAtTime([baseFreq, baseFreq*1.1, baseFreq*0.9, baseFreq], audioCtx.currentTime, 0.3);
+                
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.setValueCurveAtTime([0.15, 0.05, 0.2, 0], audioCtx.currentTime, 0.3); // Volumen inestable
+
+                osc2.connect(gain);
+                osc2.start();
+                osc2.stop(audioCtx.currentTime + 0.3);
+            } else {
+                // Sonido normal: Onda de sierra limpia con slide
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.8, audioCtx.currentTime + 0.4); // Slide down
+                
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+            }
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + (num === 10 ? 0.3 : 0.4));
+        }
+
+        function init() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            particles = [];
+            for(let i = 0; i < 50; i++) {
+                particles.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    speed: 1 + Math.random() * 3,
+                    len: 5 + Math.random() * 15
+                });
+            }
+        }
+
+        function draw() {
+            // Fondo con rastro
+            ctx.fillStyle = isGlitching ? 'rgba(30, 0, 30, 0.3)' : 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(0, 0, width, height);
+            
+            // Color de partículas
+            ctx.strokeStyle = isGlitching ? '#f0f' : '#0f0';
+            ctx.lineWidth = isGlitching ? 3 : 1;
+            
+            // Dibujar líneas de datos
+            ctx.beginPath();
+            particles.forEach(p => {
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x, p.y + p.len * (slider.value / 2));
+                
+                // Mover partículas
+                p.y += p.speed * (slider.value / 3);
+                if (p.y > height) p.y = -20;
+            });
+            ctx.stroke();
+
+            // VISUAL GLITCH: Renderizado extra cuando es nivel 10
+            if (isGlitching) {
+                if (Math.random() > 0.8) {
+                    // Franjas horizontales de estática
+                    ctx.fillStyle = `rgba(${Math.random()>0.5?255:0}, 0, ${Math.random()>0.5?255:0}, 0.2)`;
+                    ctx.fillRect(0, Math.random() * height, width, Math.random() * 50);
+                }
+                if (Math.random() > 0.95) {
+                    // Inversión momentánea de color
+                    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                    ctx.fillRect(0,0,width,height);
+                }
+            }
+
+            requestAnimationFrame(draw);
+        }
+
+        slider.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            display.innerText = val;
+            
+            if (val === 10) {
+                isGlitching = true;
+                body.classList.add('glitch-active');
+                statusText.innerText = "CRITICAL OVERLOAD - VIBE MAX";
+            } else {
+                isGlitching = false;
+                body.classList.remove('glitch-active');
+                statusText.innerText = val > 7 ? "Warning: High Sync" : "System Stable";
+            }
+            
+            playCyberTone(val);
+        });
+
+        // Iniciar audio en el primer clic/toque por políticas del navegador
+        window.addEventListener('mousedown', initAudio);
+        window.addEventListener('touchstart', initAudio);
+        window.addEventListener('resize', init);
+        
+        init();
+        draw();
+    </script>
+</body>
+</html>
